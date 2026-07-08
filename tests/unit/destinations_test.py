@@ -42,6 +42,31 @@ class DuneDestinationTest(unittest.TestCase):
         destination.save(TypedDataFrame(dummy_df, {}))
         mock_to_csv.assert_called_once_with(index=False)
 
+    @patch("dune_client.api.table.TableAPI.upload_csv", name="Fake CSV uploader")
+    def test_is_private_forwarded_to_upload_csv(self, mock_dune_upload_csv):
+        mock_dune_upload_csv.return_value = True
+        df = TypedDataFrame(pd.DataFrame([{"foo": "bar"}]), {})
+
+        # Defaults to public (is_private=False) when not specified.
+        default_dest = DuneDestination(
+            api_key="f00b4r", table_name="foo", request_timeout=10
+        )
+        self.assertFalse(default_dest.is_private)
+        default_dest.save(df)
+        self.assertFalse(mock_dune_upload_csv.call_args.kwargs["is_private"])
+
+        # Explicit private upload forwards is_private=True.
+        mock_dune_upload_csv.reset_mock()
+        private_dest = DuneDestination(
+            api_key="f00b4r",
+            table_name="foo",
+            request_timeout=10,
+            is_private=True,
+        )
+        self.assertTrue(private_dest.is_private)
+        private_dest.save(df)
+        self.assertTrue(mock_dune_upload_csv.call_args.kwargs["is_private"])
+
     @patch("pandas.core.generic.NDFrame.to_csv", name="Fake csv writer")
     def test_duneclient_sets_timeout(self, mock_to_csv, *_):
         for timeout in [1, 10, 100, 1000, 1500]:

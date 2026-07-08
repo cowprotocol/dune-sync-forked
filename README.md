@@ -67,6 +67,7 @@ For Postgres sources (`ref: Postgres`):
 For Dune destinations (`ref: Dune`):
 - `table_name`: String. Name of Dune table to update
 - `request_timeout`: [optional] Request timeout for the dune client
+- `is_private`: [optional] Boolean. When `true`, the uploaded table is private (visible only to the owning account) instead of public. Defaults to `false`.
 
 For Postgres destinations (`ref: Postgres`):
 - `table_name`: String. Name of table to insert/append into

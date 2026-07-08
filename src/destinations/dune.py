@@ -18,12 +18,22 @@ class DuneDestination(Destination[TypedDataFrame]):
         The API for accessing the Dune Analytics.
     table_name : str
         The name of the table where the query results will be stored.
+    is_private : bool
+        Whether the uploaded table should be private (visible only to the
+        owning account) rather than public. Defaults to False.
 
     """
 
-    def __init__(self, api_key: str, table_name: str, request_timeout: int):
+    def __init__(
+        self,
+        api_key: str,
+        table_name: str,
+        request_timeout: int,
+        is_private: bool = False,
+    ):
         self.client = DuneClient(api_key, request_timeout=request_timeout)
         self.table_name: str = table_name
+        self.is_private: bool = is_private
         super().__init__()
 
     def validate(self) -> bool:
@@ -56,7 +66,9 @@ class DuneDestination(Destination[TypedDataFrame]):
         try:
             log.debug("Uploading DF to Dune...")
             result = self.client.upload_csv(
-                self.table_name, data.dataframe.to_csv(index=False)
+                self.table_name,
+                data.dataframe.to_csv(index=False),
+                is_private=self.is_private,
             )
             if not result:
                 raise RuntimeError("Dune Upload Failed")
