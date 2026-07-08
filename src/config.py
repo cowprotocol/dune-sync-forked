@@ -302,6 +302,7 @@ class RuntimeConfig:
                     api_key=dest.key,
                     table_name=dest_config["table_name"],
                     request_timeout=int(dest_config.get("request_timeout", 10)),
+                    is_private=bool(dest_config.get("is_private", False)),
                 )
 
             case Database.POSTGRES:
