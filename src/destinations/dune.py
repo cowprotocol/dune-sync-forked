@@ -63,17 +63,16 @@ class DuneDestination(Destination[TypedDataFrame]):
             For any data processing issues prior to the upload.
 
         """
+        log.debug("Uploading DF to Dune...")
         try:
-            log.debug("Uploading DF to Dune...")
             result = self.client.upload_csv(
                 self.table_name,
                 data.dataframe.to_csv(index=False),
                 is_private=self.is_private,
             )
-            if not result:
-                raise RuntimeError("Dune Upload Failed")
         except DuneError as dune_e:
             log.error("Dune did not accept our upload: %s", dune_e)
-        except (ValueError, RuntimeError) as e:
-            log.error("Data processing error: %s", e)
+            raise
+        if not result:
+            raise RuntimeError("Dune Upload Failed")
         return len(data)
