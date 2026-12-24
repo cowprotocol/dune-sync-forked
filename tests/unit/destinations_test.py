@@ -78,63 +78,32 @@ class DuneDestinationTest(unittest.TestCase):
             assert destination.client.request_timeout == timeout
 
     @patch("dune_client.api.table.TableAPI.upload_csv", name="Fake CSV uploader")
-    def test_dune_error_handling(self, mock_dune_upload_csv):
+    def test_failed_upload_raises(self, mock_dune_upload_csv):
         dest = DuneDestination(api_key="f00b4r", table_name="foo", request_timeout=10)
         df = TypedDataFrame(pd.DataFrame([{"foo": "bar"}]), {})
 
-        dune_err = DuneError(
+        mock_dune_upload_csv.side_effect = DuneError(
             data={"error": "bad stuff"},
             response_class="response",
             err=KeyError("you missed something"),
         )
-        val_err = ValueError("Oops")
-        runtime_err = RuntimeError("Big Oops")
-
-        mock_dune_upload_csv.side_effect = dune_err
-
-        with self.assertLogs(level=ERROR) as logs:
+        with self.assertLogs(level=ERROR) as logs, self.assertRaises(DuneError):
             dest.save(data=df)
-
-        mock_dune_upload_csv.assert_called_once()
-
-        # does this shit really look better just because it's < 88 characters long?
-        exmsg = (
+        self.assertIn(
             "Dune did not accept our upload: "
-            "Can't build response from {'error': 'bad stuff'}"
+            "Can't build response from {'error': 'bad stuff'}",
+            logs.output[0],
         )
-        self.assertIn(exmsg, logs.output[0])
 
-        mock_dune_upload_csv.reset_mock()
-        mock_dune_upload_csv.side_effect = val_err
-
-        with self.assertLogs(level=ERROR) as logs:
+        mock_dune_upload_csv.side_effect = ValueError("Oops")
+        with self.assertRaisesRegex(ValueError, "Oops"):
             dest.save(data=df)
 
-        mock_dune_upload_csv.assert_called_once()
-        expected_message = "Data processing error: Oops"
-        self.assertIn(expected_message, logs.output[0])
-
-        mock_dune_upload_csv.reset_mock()
-        mock_dune_upload_csv.side_effect = runtime_err
-        with self.assertLogs(level=ERROR) as logs:
-            dest.save(data=df)
-
-        mock_dune_upload_csv.assert_called_once()
-        expected_message = "Data processing error: Big Oops"
-        self.assertIn(expected_message, logs.output[0])
-
-        mock_dune_upload_csv.reset_mock()
-
-        # TIL: reset_mock() doesn't clear side effects....
+        # Dune answers without an error but does not confirm the upload.
         mock_dune_upload_csv.side_effect = None
-
         mock_dune_upload_csv.return_value = None
-
-        with self.assertLogs(level=ERROR) as logs:
+        with self.assertRaisesRegex(RuntimeError, "Dune Upload Failed"):
             dest.save(data=df)
-
-        mock_dune_upload_csv.assert_called_once()
-        self.assertIn("Dune Upload Failed", logs.output[0])
 
 
 class PostgresDestinationTest(unittest.TestCase):
